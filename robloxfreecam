@@ -1,0 +1,100 @@
+
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+-- CONFIG
+local TOGGLE_KEY = Enum.KeyCode.F
+local BASE_SPEED = 40
+local SHIFT_MULT = 3
+local SENSITIVITY = 0.15
+local SMOOTHNESS = 0.12
+local ZOOM_SPEED = 3
+local MIN_FOV = 20
+local MAX_FOV = 90
+
+-- STATE
+local enabled = false
+local moveInput = Vector3.zero
+local moveVelocity = Vector3.zero
+local rotInput = Vector2.zero
+local rotVelocity = Vector2.zero
+local targetFOV = camera.FieldOfView
+
+local yaw, pitch = 0, 0
+
+local function toggle()
+	enabled = not enabled
+
+	if enabled then
+		camera.CameraType = Enum.CameraType.Scriptable
+		UIS.MouseBehavior = Enum.MouseBehavior.LockCenter
+	else
+		camera.CameraType = Enum.CameraType.Custom
+		UIS.MouseBehavior = Enum.MouseBehavior.Default
+	end
+end
+
+UIS.InputBegan:Connect(function(input, gp)
+	if gp then return end
+
+	if input.KeyCode == TOGGLE_KEY then
+		toggle()
+	end
+
+	if input.KeyCode == Enum.KeyCode.W then moveInput += Vector3.new(0,0,-1) end
+	if input.KeyCode == Enum.KeyCode.S then moveInput += Vector3.new(0,0,1) end
+	if input.KeyCode == Enum.KeyCode.A then moveInput += Vector3.new(-1,0,0) end
+	if input.KeyCode == Enum.KeyCode.D then moveInput += Vector3.new(1,0,0) end
+	if input.KeyCode == Enum.KeyCode.E then moveInput += Vector3.new(0,1,0) end
+	if input.KeyCode == Enum.KeyCode.Q then moveInput += Vector3.new(0,-1,0) end
+end)
+
+UIS.InputEnded:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.W then moveInput -= Vector3.new(0,0,-1) end
+	if input.KeyCode == Enum.KeyCode.S then moveInput -= Vector3.new(0,0,1) end
+	if input.KeyCode == Enum.KeyCode.A then moveInput -= Vector3.new(-1,0,0) end
+	if input.KeyCode == Enum.KeyCode.D then moveInput -= Vector3.new(1,0,0) end
+	if input.KeyCode == Enum.KeyCode.E then moveInput -= Vector3.new(0,1,0) end
+	if input.KeyCode == Enum.KeyCode.Q then moveInput -= Vector3.new(0,-1,0) end
+end)
+
+UIS.InputChanged:Connect(function(input)
+	if not enabled then return end
+
+	if input.UserInputType == Enum.UserInputType.MouseMovement then
+		rotInput += Vector2.new(-input.Delta.Y, -input.Delta.X) * SENSITIVITY
+	end
+
+	if input.UserInputType == Enum.UserInputType.MouseWheel then
+		targetFOV = math.clamp(targetFOV - input.Position.Z * ZOOM_SPEED, MIN_FOV, MAX_FOV)
+	end
+end)
+
+RunService.RenderStepped:Connect(function(dt)
+	if not enabled then return end
+
+	-- Cinematic smoothing
+	moveVelocity = moveVelocity:Lerp(moveInput, SMOOTHNESS)
+	rotVelocity = rotVelocity:Lerp(rotInput, SMOOTHNESS)
+
+	rotInput *= 0.85
+
+	yaw += rotVelocity.Y
+	pitch = math.clamp(pitch + rotVelocity.X, -80, 80)
+
+	local speed = BASE_SPEED
+	if UIS:IsKeyDown(Enum.KeyCode.LeftShift) then
+		speed *= SHIFT_MULT
+	end
+
+	local rotation = CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(math.rad(pitch), 0, 0)
+	local movement = rotation:VectorToWorldSpace(moveVelocity) * speed * dt
+
+	camera.CFrame = CFrame.new(camera.CFrame.Position + movement) * rotation
+	camera.FieldOfView = camera.FieldOfView + (targetFOV - camera.FieldOfView) * 0.15
+end)
