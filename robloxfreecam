@@ -97,4 +97,22 @@ RunService.RenderStepped:Connect(function(dt)
 
 	camera.CFrame = CFrame.new(camera.CFrame.Position + movement) * rotation
 	camera.FieldOfView = camera.FieldOfView + (targetFOV - camera.FieldOfView) * 0.15
+
+moveVelocity = Vector3.new(moveVelocity.X, 0, moveVelocity.Z)
+local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+if root then
+	camera.CFrame = CFrame.new(root.Position + Vector3.new(0, 2, 0))
+end)
+local newPos = camera.CFrame.Position + movement
+camera.CFrame = CFrame.new(newPos) * rotation
+local newPos = camera.CFrame.Position + movement
+camera.CFrame = CFrame.new(newPos) * rotation
+camera.CFrame = camera.CFrame * CFrame.new(movement)
+local move = moveVelocity
+
+-- Evitar drift vertical
+if math.abs(moveInput.Y) < 0.01 then
+	move = Vector3.new(move.X, 0, move.Z)
+end
+
 end)
